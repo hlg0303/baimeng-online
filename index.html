@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>白日梦想家：双人在线联机版</title>
+<style>
+:root{color-scheme:dark;--bg:#101116;--panel:#1d1f29;--gold:#e8c16d;--muted:#b8b6c0;--green:#76d2a0;--blue:#8db8ef;--red:#e27e78}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#30283b,#101116 60%);color:#f8f5ef;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:980px;margin:auto;padding:18px 14px 45px}.hero{text-align:center;padding:18px 6px}.hero h1{font-size:clamp(27px,5vw,42px);margin:8px}.hero p,.muted{color:var(--muted);line-height:1.6}.eyebrow{color:var(--gold);letter-spacing:3px;font-size:12px}
+.panel{background:linear-gradient(145deg,#242631,#191b23);border:1px solid #45404c;border-radius:16px;padding:16px;margin:13px 0;box-shadow:0 10px 28px #0004}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}.pill{border:1px solid #79613b;border-radius:99px;padding:6px 11px;color:#f6d994;font-size:13px}
+button,input{font:inherit}button{border:0;border-radius:10px;padding:11px 15px;background:linear-gradient(135deg,#f5d992,#c58f3d);color:#261d10;font-weight:800;cursor:pointer}button.secondary{background:#393b47;color:#fff;border:1px solid #626371}button.danger{background:#763d3d;color:#fff}button:disabled{opacity:.4;cursor:not-allowed}input{background:#11131a;color:white;border:1px solid #555767;border-radius:9px;padding:11px;min-width:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hidden{display:none!important}.center{text-align:center}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}.case{min-height:68px;background:linear-gradient(145deg,#55432a,#252019);border:1px solid #9a7845;color:#ffe4aa;font-size:16px}.case small{display:block;font-size:10px;margin-top:5px;color:#e0c38d}.case.mine1{border-color:var(--green);color:var(--green)}.case.mine2{border-color:var(--blue);color:var(--blue)}.case.opened{background:#292a32;border-color:#555;color:#888}.case.selected{outline:3px solid var(--gold)}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:9px}.player{background:#141720;border:1px solid #494956;border-radius:12px;padding:12px}.player.active{outline:2px solid var(--gold)}.player strong{font-size:16px}.player .big{font-size:21px;color:var(--gold);font-weight:900;margin-top:5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#11131a;padding:10px;border-radius:10px}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{display:block;color:var(--gold);font-size:20px;margin-top:4px}
+.moneylist{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.money{display:flex;justify-content:space-between;background:#11131a;padding:7px 9px;border-radius:8px;font-size:13px}.gone{opacity:.28;text-decoration:line-through}
+.log{background:#11131a;border-radius:10px;padding:11px;max-height:190px;overflow:auto;line-height:1.8;font-size:13px;color:#d2cfda}.notice{color:#f4d58c;line-height:1.7}.offer{font-size:clamp(32px,8vw,48px);font-weight:900;color:var(--gold);margin:8px}.card{border:1px solid #927443;background:#342a1c;border-radius:12px;padding:14px;margin:10px auto;max-width:500px}.tag{display:inline-block;background:#34313a;border:1px solid #65553a;border-radius:7px;padding:4px 7px;margin:3px;font-size:12px;color:#f3d48f}
+@media(max-width:580px){.players{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.grid{gap:5px}.case{min-height:60px;padding:7px 2px;font-size:14px}.moneylist{grid-template-columns:1fr}}
+</style></head><body><main>
+<header class="hero"><div class="eyebrow">THE TWO-PLAYER ONLINE DUEL</div><h1>白日梦想家：双人在线联机版</h1><p>两位玩家 · 20 个神秘箱子 · 每人入场 ¥1,000 · 公共奖金池 ¥2,000</p></header>
+<section class="panel" id="lobby"><div class="row"><h2>🌐 在线房间</h2><span class="pill" id="netState">尚未连接</span></div>
+<p class="muted">玩家 1 创建房间后，把 6 位房间码发给远方的玩家 2。两人都打开本游戏网页即可联机。</p>
+<div class="actions"><button id="create">创建房间（玩家 1）</button><input id="roomInput" inputmode="numeric" maxlength="6" placeholder="输入 6 位房间码"><button class="secondary" id="join">加入房间（玩家 2）</button></div>
+<div class="card center hidden" id="roomCard"><div class="eyebrow">YOUR ROOM CODE</div><div class="offer" id="roomCode">------</div><p class="muted" id="roomHelp">把房间码发给另一位玩家。</p><div id="waiting" class="notice">等待另一位玩家加入……</div></div>
+<p class="muted" id="connectionHelp">提示：打开网页后显示「尚未连接」是正常的。房主创建房间后，玩家 2 必须输入房间码加入。双方都需要联网并保持页面打开。</p><div class="actions"><button class="secondary hidden" id="retry" type="button">重新连接</button></div>
+</section>
+<section class="panel hidden" id="game">
+<div class="row"><span class="pill" id="stage">等待开始</span><span class="pill" id="role">玩家身份</span><button class="secondary" id="leave">离开房间</button></div>
+<p id="instruction" class="notice">等待房主开始游戏。</p>
+<div class="panel"><h2>选手状态</h2><div class="players">
+<div class="player" id="pCard1"><strong>🟢 玩家 1（房主）</strong><div class="muted" id="pStatus1">未选择幸运箱</div><div class="big" id="pScore1">比赛中</div><div class="muted" id="pPower1">尚无道具</div></div>
+<div class="player" id="pCard2"><strong>🔵 玩家 2（加入者）</strong><div class="muted" id="pStatus2">未选择幸运箱</div><div class="big" id="pScore2">比赛中</div><div class="muted" id="pPower2">尚无道具</div></div>
+</div></div>
+<div class="panel"><div class="row"><h2>神秘箱子</h2><span class="muted" id="progress">0 / 18 已打开</span></div><div class="grid" id="cases"></div><div class="actions"><button id="confirm" disabled>确认</button><button id="startGame" class="secondary hidden">房主开始游戏</button></div><p class="muted" id="gridHint">先各自选择一个幸运箱，幸运箱内容对对方保密。</p></div>
+<div class="panel"><h2>公共奖金池</h2><div class="stats"><div class="stat"><span>当前公共奖金池</span><b id="fund">¥2,000</b></div><div class="stat"><span>未揭晓箱子</span><b id="remaining">20 个</b></div><div class="stat"><span>当前轮次</span><b id="round">准备中</b></div></div><p class="muted">每人缴纳 ¥1,000 入场费，合计形成 ¥2,000 公共奖金池。离场结算时，接受报价者拿走报价，剩余奖金池全部归另一位玩家。</p></div>
+<div class="panel"><h2>奖金分布</h2><div class="moneylist" id="moneyList"></div></div>
+<div class="panel hidden" id="drawPanel"><h2>🎴 道具卡</h2><p class="notice" id="drawInstruction"></p><div class="card center"><div class="eyebrow">MYSTERY ITEM CARD</div><h2 id="drawName">尚未抽卡</h2><p id="drawDesc" class="muted">每轮每位仍在比赛的玩家抽取一张卡。</p></div><button id="drawButton">抽取道具卡</button></div>
+<div class="panel hidden center" id="offerPanel"><h2 id="offerTitle">资本家报价</h2><p class="muted" id="offerText">考虑清楚，拿钱离场还是继续赌？</p><div class="offer" id="offerAmount">¥0</div><p class="notice">接受报价：你拿走报价，另一位玩家获得公共奖金池剩余的全部金额。拒绝报价：继续比赛。</p><div class="actions" style="justify-content:center"><button id="accept">接受报价</button><button class="secondary" id="counter">反报价 +12%</button><button class="danger" id="reject">拒绝报价</button><button class="secondary" id="insurance">启用保底卡</button></div><p class="muted" id="offerPower"></p></div>
+<div class="panel hidden center" id="finalPanel"><h2>最终揭晓</h2><p class="notice">两人都拒绝了报价。幸运箱金额较高的一方赢得整个公共奖金池。</p><button id="reveal">揭晓最终结果</button></div>
+<div class="panel hidden center" id="resultPanel"><h2 id="resultTitle">本局结束</h2><div class="offer" id="winner"></div><p id="resultText" class="notice"></p><button id="again">再来一局</button></div>
+<div class="panel"><h2>游戏记录</h2><div class="log" id="log">资本家：欢迎两位玩家。祝你们好运！</div></div>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),prizes=[0.01,1,10,20,50,100,200,300,500,800,1000,1100,1200,1300,1400,1500,1600,1700,1800,2000],rounds=[5,3,3,3,2,2];
+let peer=null,conn=null,isHost=false,myId=0,room='',state=null,selected=null,history=[],busy=false;
+const fmt=n=>'¥'+(Number.isInteger(n)?n:Number(n).toFixed(2));
+function say(s){history.unshift(s);$('log').innerHTML=history.map(x=>'• '+escapeHtml(x)).join('<br>')}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function sendAction(type,data={}){if(isHost){handleAction(myId,type,data)}else if(conn&&conn.open){conn.send({kind:'action',type,data})}else alert('尚未连接到房主。')}
+function snapshot(forPlayer){
+ if(!state)return null;
+ return {...state,log:history.slice(),boxes:state.boxes.map(b=>({id:b.id,opened:b.opened,value:b.opened||b.peekedBy===forPlayer?b.value:null,peeked:b.peekedBy===forPlayer})),
+ players:state.players.map((p,i)=>({chosen:p.chosen!==null,done:p.done,payout:p.payout,insured:p.insured,counter:p.counter,cards:i===forPlayer-1?p.cards.slice():[],cardCount:p.cards.length,caseId:i===forPlayer-1?p.caseId:null,bonus:p.bonus})),
+ myTurn:state.turn===forPlayer,myId:forPlayer,offer:state.offer&&state.offer.player===forPlayer?state.offer:null,
+ drawFor:state.drawFor,drawQueue:state.drawQueue,phase:state.phase};
+}
+function publish(){if(!isHost)return;const a=snapshot(1),b=snapshot(2);render(a);if(conn&&conn.open)conn.send({kind:'state',state:b})}
+function logHost(s){say(s)}
+function newGame(){
+ const boxes=shuffle(prizes).map((v,i)=>({id:i+1,value:v,opened:false,peekedBy:0}));
+ state={boxes,players:[1,2].map(()=>({caseId:null,done:false,payout:null,insured:false,counter:false,rejected:0,cards:[],bonus:0,offerBoost:0,penalty:0,multiplier:1,freeCounter:false})),fund:2000,round:0,opened:0,turn:1,phase:'pick',offer:null,drawQueue:[],drawFor:0,finished:false};
+ history=[];logHost('房主已创建新的一局。每位玩家入场 ¥1,000，公共奖金池 ¥2,000。');publish();
+}
+function left(){return state.boxes.filter(b=>!b.opened)}
+function offerFor(p){let vals=left().map(b=>b.value),avg=vals.reduce((a,b)=>a+b,0)/Math.max(1,vals.length),factor=[.34,.40,.47,.55,.64,.73][Math.min(state.round,5)];factor+=vals.includes(2000)?.06:0;factor+=vals.filter(v=>v>=1000).length>=3?.035:0;factor+=Math.min(.06,p.rejected*.02)+p.offerBoost-p.penalty;return Math.max(1,Math.min(state.fund-1,Math.round(state.fund*Math.max(.12,Math.min(.9,factor)))));}
+const deck=[
+ ['资本家加价卡','你的下一次资本家报价提高 15%。',(p)=>p.offerBoost+=.15],
+ ['保险卡','启用后，最终坚持到揭晓时至少按 ¥100 计入你的奖金。',(p)=>p.insured=true],
+ ['反报价特权卡','下一次反报价必定成功。',(p)=>p.freeCounter=true],
+ ['压价干扰卡','对手下一次资本家报价降低 12%。',(p)=>state.players[1-(state.turn-1)].penalty+=.12],
+ ['幸运翻倍卡','你的幸运箱金额在最终比较时翻倍。',(p)=>p.multiplier*=2],
+ ['现金补给卡','获得 ¥100 额外奖金（计入最终胜负，不额外创造公共基金）。',(p)=>p.bonus+=100],
+ ['透视卡','随机查看一个未开启且非双方幸运箱的金额。',(p)=>{let a=left().filter(b=>!state.players.some(x=>x.caseId===b.id)&&!b.peekedBy);if(a.length){let b=a[Math.floor(Math.random()*a.length)];b.peekedBy=state.turn;logHost('玩家 '+state.turn+' 使用透视卡查看了 '+b.id+' 号箱。')}else p.bonus+=50;}],
+ ['幸运换箱卡','随机更换自己的幸运箱。',(p)=>{let a=left().filter(b=>b.id!==p.caseId&&!state.players.some((x,i)=>i!==(state.turn-1)&&x.caseId===b.id));if(a.length)p.caseId=a[Math.floor(Math.random()*a.length)].id;else p.bonus+=50;}]
+];
+function beginDraw(){state.phase='draw';state.drawQueue=[1,2].filter(n=>!state.players[n-1].done);state.drawFor=state.drawQueue[0]||0;if(!state.drawFor){beginOffers();return}publish();}
+function beginOffers(){state.phase='offer';state.turn=state.players[0].done?2:1;showOffer();}
+function showOffer(){if(state.players.every(p=>p.done)){finish();return}while(state.players[state.turn-1].done)state.turn=3-state.turn;const p=state.players[state.turn-1];let amount=offerFor(p);p.offerBoost=0;p.penalty=0;state.offer={player:state.turn,amount};publish();}
+function nextRound(){if(state.players.some(p=>p.done)){finish();return}if(state.round>=rounds.length){state.phase='final';publish();return}state.phase='play';state.turn=1;state.roundOpened=0;state.target=rounds[state.round];publish();}
+function handleAction(who,type,d={}){
+ if(!state||state.finished)return;
+ const p=state.players[who-1];if(!p)return;
+ if(type==='choose'&&state.phase==='pick'&&p.caseId===null){let b=state.boxes.find(x=>x.id===d.id);if(!b||b.opened||state.players.some(x=>x.caseId===d.id))return;p.caseId=d.id;logHost('玩家 '+who+' 已锁定幸运箱。');if(state.players.every(x=>x.caseId!==null)){state.phase='play';state.round=0;state.turn=1;state.roundOpened=0;state.target=rounds[0];logHost('两位玩家都已选好幸运箱，对决开始！')}publish();return}
+ if(type==='open'&&state.phase==='play'&&who===state.turn){let b=state.boxes.find(x=>x.id===d.id);if(!b||b.opened||state.players.some(x=>x.caseId===d.id))return;b.opened=true;state.opened++;state.roundOpened++;logHost('玩家 '+who+' 打开 '+b.id+' 号箱：'+fmt(b.value)+'。');if(state.roundOpened>=state.target){state.round++;beginDraw()}else{state.turn=3-state.turn;publish()}return}
+ if(type==='draw'&&state.phase==='draw'&&who===state.drawFor){let card=deck[Math.floor(Math.random()*deck.length)],before=state.turn;state.turn=who;card[2](p);p.cards.push(card[0]);logHost('玩家 '+who+' 抽到「'+card[0]+'」：'+card[1]);state.drawQueue.shift();state.drawFor=state.drawQueue[0]||0;if(!state.drawFor)beginOffers();else publish();return}
+ if(type==='accept'&&state.phase==='offer'&&state.offer?.player===who){let amount=state.offer.amount,other=3-who;p.done=true;p.payout=amount;state.players[other-1].done=true;state.players[other-1].payout=state.fund-amount;state.players[other-1].wonByDefault=true;state.fund=0;logHost('玩家 '+who+' 接受资本家报价 '+fmt(amount)+'，离场；玩家 '+other+' 获得剩余公共奖金 '+fmt(state.players[other-1].payout)+'。');finish(true);return}
+ if(type==='reject'&&state.phase==='offer'&&state.offer?.player===who){p.rejected++;logHost('玩家 '+who+' 拒绝报价 '+fmt(state.offer.amount)+'。');state.offer=null;if(who===1){state.turn=2;showOffer()}else{nextRound()}return}
+ if(type==='counter'&&state.phase==='offer'&&state.offer?.player===who&&!p.counter){p.counter=true;let chance=state.offer.amount/state.fund<.58?.7:.35;if(p.freeCounter||Math.random()<chance){p.freeCounter=false;state.offer.amount=Math.min(state.fund-1,Math.round(state.offer.amount*1.12));logHost('玩家 '+who+' 反报价成功，报价提高 12%。')}else logHost('玩家 '+who+' 反报价失败，原报价不变。');publish();return}
+ if(type==='insurance'&&state.phase==='offer'&&state.offer?.player===who&&!p.insured){p.insured=true;logHost('玩家 '+who+' 启用保险卡。');publish();return}
+ if(type==='reveal'&&state.phase==='final'){finish();return}
+ if(type==='restart'&&who===1){newGame();return}
+}
+function finish(early=false){if(!state||state.finished)return;state.finished=true;state.phase='result';if(!early){let scores=state.players.map(p=>{let b=state.boxes.find(x=>x.id===p.caseId);return (p.insured?Math.max(100,b.value):b.value)*p.multiplier+p.bonus});let winner=scores[0]===scores[1]?0:scores[0]>scores[1]?1:2;state.players.forEach((p,i)=>{p.payout=winner===0?1000:winner===i+1?2000:0;p.done=true});state.winner=winner;state.scores=scores;logHost(winner===0?'最终平局：公共奖金池按每人 ¥1,000 平分。':'玩家 '+winner+' 赢得全部公共奖金池 ¥2,000。')}publish();}
+function render(s){
+ if(!s)return; $('game').classList.remove('hidden');$('lobby').classList.add('hidden');$('role').textContent='你是玩家 '+s.myId;$('fund').textContent=fmt(s.fund);$('remaining').textContent=s.boxes.filter(b=>!b.opened).length+' 个';$('round').textContent=s.round?('第 '+Math.min(s.round,6)+' 轮'):'准备中';$('progress').textContent=s.opened+' / 18 已打开';
+ $('stage').textContent=({pick:'选择幸运箱',play:'开箱阶段',draw:'抽取道具卡',offer:'资本家报价',final:'最终揭晓',result:'对决结束'})[s.phase]||'等待中';$('instruction').textContent=s.phase==='pick'?'请各自选择一个幸运箱。选择内容不会向对方公开。':s.phase==='play'?'轮到玩家 '+s.turn+' 打开一个普通箱子。':s.phase==='draw'?'本轮结束，请玩家 '+s.drawFor+' 抽取道具卡。':s.phase==='offer'?'轮到玩家 '+s.offer?.player+' 决定是否接受资本家报价。':s.phase==='final'?'开箱结束，点击揭晓最终结果。':'本局已经结算。';
+ s.players.forEach((p,i)=>{$('pStatus'+(i+1)).textContent=p.chosen?'幸运箱已锁定'+(p.done?' · 已离场':' · 比赛中'):'等待选择';$('pScore'+(i+1)).textContent=p.payout===null?'比赛中':fmt(p.payout);$('pPower'+(i+1)).textContent='道具卡 '+p.cardCount+' 张 · '+(p.insured?'保险已启用':'保险未启用');$('pCard'+(i+1)).classList.toggle('active',s.phase==='play'&&s.turn===i+1||s.phase==='offer'&&s.offer?.player===i+1);});
+ $('moneyList').innerHTML=prizes.map(v=>'<div class="money '+(s.boxes.some(b=>!b.opened&&b.value===v)?'':'gone')+'"><span>'+fmt(v)+'</span><span>'+(s.boxes.some(b=>!b.opened&&b.value===v)?'仍有可能':'已开出')+'</span></div>').join('');
+ $('cases').innerHTML=s.boxes.map(b=>{let cls='case';if(b.opened)cls+=' opened';if(b.id===s.players[0].caseId)cls+=' mine1';if(b.id===s.players[1].caseId)cls+=' mine2';let label=b.opened?fmt(b.value):b.peeked?'透视：'+fmt(b.value):s.players.some((p,i)=>p.caseId===b.id&&i===s.myId-1)?'你的幸运箱':s.players.some(p=>p.caseId===b.id)?'对方已选':'神秘金额';return '<button class="'+cls+'" data-id="'+b.id+'" '+(b.opened?'disabled':'')+'>'+String(b.id).padStart(2,'0')+'<small>'+label+'</small></button>'}).join('');
+ document.querySelectorAll('.case:not(:disabled)').forEach(btn=>btn.addEventListener('click',()=>{selected=Number(btn.dataset.id);document.querySelectorAll('.case').forEach(x=>x.classList.toggle('selected',Number(x.dataset.id)===selected));$('confirm').disabled=false;}));
+ const canPick=s.phase==='pick'&&!s.players[s.myId-1].chosen,canOpen=s.phase==='play'&&s.turn===s.myId,canDraw=s.phase==='draw'&&s.drawFor===s.myId,canOffer=s.phase==='offer'&&s.offer?.player===s.myId;
+ $('confirm').classList.toggle('hidden',!(canPick||canOpen));$('confirm').disabled=!(selected&&(canPick||canOpen));$('confirm').textContent=canPick?'锁定我的幸运箱':'打开 '+(selected||'')+' 号箱';
+ $('startGame').classList.add('hidden');$('drawPanel').classList.toggle('hidden',!canDraw);$('drawButton').disabled=!canDraw;$('drawInstruction').textContent='玩家 '+s.drawFor+' 的回合：抽取你的道具卡。';$('offerPanel').classList.toggle('hidden',!canOffer);if(canOffer){$('offerTitle').textContent='玩家 '+s.myId+' · 资本家报价';$('offerAmount').textContent=fmt(s.offer.amount);$('counter').disabled=s.players[s.myId-1].counter;$('insurance').disabled=s.players[s.myId-1].insured;$('offerPower').textContent='你的道具：'+s.players[s.myId-1].cards.join('、');}
+ $('finalPanel').classList.toggle('hidden',s.phase!=='final'||s.myId!==1);$('resultPanel').classList.toggle('hidden',s.phase!=='result');if(s.phase==='result'){ $('winner').textContent=s.players.map((p,i)=>'玩家 '+(i+1)+'：'+fmt(p.payout)).join('　|　');$('resultText').textContent=s.winner===undefined?'离场结算完成。':s.winner===0?'两位玩家平局，奖金各得 ¥1,000。':'玩家 '+s.winner+' 赢得公共奖金池。';}
+ $('again').classList.toggle('hidden',s.myId!==1);$('again').disabled=s.myId!==1;
+ $('log').innerHTML=(s.log||history).map(x=>'• '+escapeHtml(x)).join('<br>')||'游戏开始。';
+}
+function receive(msg){
+  if(!msg)return;
+  if(msg.kind==='state'){state=msg.state;render(state);setNet('两人已连接')}
+  else if(msg.kind==='welcome'&&!isHost){setNet('两人已连接，正在同步游戏')}
+  else if(msg.kind==='action'&&isHost){handleAction(2,msg.type,msg.data||{})}
+  else if(msg.kind==='hello'&&isHost){
+   if(conn&&conn.open)conn.send({kind:'welcome'});
+   $('waiting').textContent='玩家 2 已连接！房主可以开始。';
+   setNet('两人已连接');newGame();
+  }
+ }
+function setNet(text){$('netState').textContent=text}
+ function showRetry(show){$('retry').classList.toggle('hidden',!show)}
+ function cleanupPeer(){try{if(conn){conn.close();conn=null}}catch(e){}try{if(peer){peer.destroy();peer=null}}catch(e){}}
+ function failNet(message){
+  setNet('连接失败');
+  $('connectionHelp').textContent=message;
+  showRetry(true);
+ }
+ function attachConnection(c,hostSide){
+  conn=c;
+  let opened=false;
+  const timer=setTimeout(()=>{
+   if(!opened){failNet('连接等待超时。请确认房主仍在房间内、房间码正确，双方网络正常后重试。');}
+  },20000);
+  c.on('open',()=>{
+   opened=true;clearTimeout(timer);
+   setNet(hostSide?'玩家 2 正在同步':'已连接房主，正在同步');
+   showRetry(false);
+   if(hostSide){$('waiting').textContent='玩家 2 已连接，正在同步游戏……';}
+   else{$('lobby').classList.add('hidden');$('game').classList.remove('hidden');c.send({kind:'hello'});}
+  });
+  c.on('data',receive);
+  c.on('error',e=>failNet('数据通道发生错误：'+(e&&e.type?e.type:'未知错误')+'。请双方刷新网页后重新创建房间。'));
+  c.on('close',()=>{
+   clearTimeout(timer);setNet('对方已断开连接');showRetry(true);
+   $('connectionHelp').textContent='连接已中断。请房主重新创建房间，再把新的六位房间码发给玩家 2。';
+  });
+ }
+ function setupPeer(id){
+  peer=new Peer(id,{debug:1,config:{iceServers:[
+   {urls:'stun:stun.l.google.com:19302'},
+   {urls:'stun:global.stun.twilio.com:3478?transport=udp'}
+  ]}});
+  peer.on('open',()=>{if(isHost){setNet('房间已创建，等待玩家 2');$('waiting').textContent='等待玩家加入……'}});
+  peer.on('error',e=>{
+   const type=e&&e.type?e.type:'未知错误';
+   if(type==='unavailable-id')failNet('房间号冲突，请点击重新创建房间，生成新的六位房间码。');
+   else if(type==='network'||type==='server-error')failNet('无法连接 PeerJS 信令服务器。请检查网络是否能访问 CDN / PeerJS 服务，稍后重试。');
+   else failNet('网络连接错误：'+type+'。请确认双方联网，并尝试重新创建房间。');
+  });
+  peer.on('disconnected',()=>{
+   setNet('信令暂时断开，正在重连');
+   try{peer.reconnect()}catch(e){failNet('信令服务重连失败，请重新创建房间。')}
+  });
+  peer.on('connection',c=>{
+   if(!isHost||conn){c.close();return}
+   attachConnection(c,true);
+  });
+ }
+ $('create').onclick=()=>{
+  if(!window.Peer){failNet('PeerJS 通信组件加载失败。请确认网络可访问 CDN，然后刷新网页。');return}
+  cleanupPeer();isHost=true;myId=1;room=String(Math.floor(100000+Math.random()*900000));
+  $('create').disabled=true;$('join').disabled=true;setNet('正在创建房间');
+  $('roomCard').classList.remove('hidden');$('roomCode').textContent=room;
+  $('roomHelp').textContent='把这 6 位数字发给另一位玩家。房间创建成功后等待对方加入。';
+  $('waiting').textContent='正在连接房间服务器……';showRetry(false);
+  setupPeer('bai'+room);
+ };
+ $('join').onclick=()=>{
+  if(!window.Peer){failNet('PeerJS 通信组件加载失败。请确认网络可访问 CDN，然后刷新网页。');return}
+  room=$('roomInput').value.trim();
+  if(!/^\d{6}$/.test(room)){alert('请输入正确的 6 位房间码。');return}
+  cleanupPeer();isHost=false;myId=2;$('join').disabled=true;setNet('正在连接房主');showRetry(false);
+  peer=new Peer(undefined,{debug:1,config:{iceServers:[
+   {urls:'stun:stun.l.google.com:19302'},
+   {urls:'stun:global.stun.twilio.com:3478?transport=udp'}
+  ]}});
+  let peerReady=false;
+  const timer=setTimeout(()=>{if(!peerReady)failNet('连接信令服务器超时。请检查网络后点击重新连接。')},20000);
+  peer.on('open',()=>{
+   peerReady=true;clearTimeout(timer);setNet('已连接信令服务器，正在寻找房主');
+   const c=peer.connect('bai'+room,{reliable:true});attachConnection(c,false);
+  });
+  peer.on('error',e=>{
+   clearTimeout(timer);
+   const type=e&&e.type?e.type:'未知错误';
+   if(type==='peer-unavailable')failNet('找不到这个房间。请确认房主已经成功创建房间，且六位房间码正确。');
+   else failNet('无法加入房间：'+type+'。请确认房主仍在线，双方网络正常。');
+  });
+ };
+ $('retry').onclick=()=>{
+  showRetry(false);$('join').disabled=false;$('create').disabled=false;
+  if(isHost){
+   $('roomCard').classList.add('hidden');setNet('尚未连接');
+   $('connectionHelp').textContent='请重新创建房间，并把新房间码发给玩家 2。';
+  }else{$('roomInput').value=room;$('join').click();}
+ };
+ $('confirm').onclick=()=>{if(selected===null)return;sendAction(state.phase==='pick'?'choose':'open',{id:selected});selected=null;$('confirm').disabled=true;};
+$('drawButton').onclick=()=>sendAction('draw');$('accept').onclick=()=>sendAction('accept');$('reject').onclick=()=>sendAction('reject');$('counter').onclick=()=>sendAction('counter');$('insurance').onclick=()=>sendAction('insurance');$('reveal').onclick=()=>sendAction('reveal');$('again').onclick=()=>{if(isHost)newGame();else alert('请房主重新开始新的一局。')};
+$('leave').onclick=()=>{if(conn)conn.close();if(peer)peer.destroy();location.reload()};
+})();
+</script></body></html>
